@@ -230,3 +230,26 @@ select option {
   color: var(--text-primary) !important;
 }
 
+/* ===============================
+   v25-1 Commit 5
+   Button base styles
+=============================== */
+
+.btn-primary {
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-danger {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+.btn-danger:hover {
+  opacity: 0.9;
+}
+
