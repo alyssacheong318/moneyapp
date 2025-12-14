@@ -229,6 +229,20 @@ useEffect(() => {
   mobileWalletSourceOptions,
   mobileSourceKey,
 ]);
+// ⭐ B2：交易列表顯示用（不動資料）
+const getMobilePayLabel = (tx) => {
+  if (tx.paymentType !== "mobile") return "LINE Pay";
+
+  if (tx.mobileSourceKey?.startsWith("acc:")) {
+    return "LINE Pay（銀行）";
+  }
+
+  if (tx.mobileSourceKey?.startsWith("card:")) {
+    return "LINE Pay（信用卡）";
+  }
+
+  return "LINE Pay";
+};
 
 
   const paymentLabel = (type) => PAYMENT_LABEL[type] || type;
@@ -731,7 +745,9 @@ useEffect(() => {
                     {tx.date} ·{" "}
                     {tx.flowType === "income"
                       ? findAccountName(tx.accountId) || "收入入帳"
-                      : paymentLabel(tx.paymentType)}{" "}
+                      :  tx.paymentType === "mobile"
+                                              ? getMobilePayLabel(tx)
+                                              : paymentLabel(tx.paymentType)}{" "}
                     {tx.category ? `· ${tx.category}` : ""}
                   </div>
                   {tx.note && (
