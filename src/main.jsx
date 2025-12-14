@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { StoreProvider } from "./hooks/usePersistentStore.jsx";
 import { ThemeProvider } from "./hooks/useTheme.jsx";
 import "./index.css";
+import "./styles/theme.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
