@@ -198,6 +198,18 @@ export default function TransactionsPage() {
               });
       }
     });
+opts.sort((a, b) => {
+  const aIsCard = a.key.startsWith("card:");
+  const bIsCard = b.key.startsWith("card:");
+
+  // 銀行優先，信用卡後
+  if (aIsCard !== bIsCard) {
+    return aIsCard ? 1 : -1;
+  }
+
+  // 同類型照 label 排序
+  return a.label.localeCompare(b.label, "zh-Hant");
+});
     return opts;
   }, [mobileWalletId, mobileWallets, accounts, cards]);
 // ⭐ v25-2 Commit A1
