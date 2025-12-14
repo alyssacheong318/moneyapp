@@ -1,0 +1,9 @@
+{
+  "name": "分期追蹤器 credit-pwa",
+  "short_name": "credit-pwa",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#06b6d4",
+  "icons": []
+}

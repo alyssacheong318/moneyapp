@@ -1,0 +1,206 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===============================
+   Base layout
+=============================== */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Noto Sans TC",
+    sans-serif;
+}
+
+/* ===============================
+   Scrollbar
+=============================== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.7) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.7);
+  border-radius: 999px;
+}
+
+input,
+button,
+select,
+textarea {
+  @apply outline-none;
+}
+
+/* ===============================
+   v24 FINAL Design Tokens
+=============================== */
+
+/* Light mode */
+:root {
+  --card-bg: rgba(255, 255, 255, 0.95);
+  --card-border: rgba(0, 0, 0, 0.08);
+
+  --card-text: #0f172a;      /* 主文字 */
+  --muted-text: #475569;     /* 次要說明 */
+  --placeholder-text: #94a3b8;
+
+  --input-border: rgba(0, 0, 0, 0.2);
+  --accent: #2563eb;
+}
+
+/* Dark mode（🔥 可讀性校正完成） */
+.dark {
+  --card-bg: rgba(15, 23, 42, 0.85);
+  --card-border: rgba(255, 255, 255, 0.15);
+
+  --card-text: #f8fafc;      /* 幾乎白，清楚 */
+  --muted-text: #cbd5f5;     /* 次要但可讀 */
+  --placeholder-text: #94a3b8;
+
+  --input-border: rgba(255, 255, 255, 0.35);
+  --accent: #38bdf8;
+}
+
+/* ===============================
+   Card / Surface
+=============================== */
+.card {
+  background: var(--card-bg);
+  color: var(--card-text);
+  border: 1px solid var(--card-border);
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+  backdrop-filter: blur(14px);
+}
+
+/* ===============================
+   Form elements (Readable)
+=============================== */
+.input,
+select,
+textarea {
+  background: transparent;
+  color: var(--card-text);
+  border: 1px solid var(--input-border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+/* placeholder 不再像 disabled */
+.input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder-text);
+  opacity: 1;
+}
+
+/* select 展開選單（🔥 你卡最久的地方） */
+.dark select option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
+/* ===============================
+   Buttons
+=============================== */
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  font-weight: 500;
+  transition: opacity 0.15s ease, transform 0.05s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+/* ===============================
+   DARK MODE HARD OVERRIDE
+   清掉所有歷史 bg-white
+=============================== */
+.dark .bg-white,
+.dark .bg-slate-50,
+.dark .bg-gray-50,
+.dark section.bg-white,
+.dark div.bg-white {
+  background-color: var(--card-bg) !important;
+  color: var(--card-text) !important;
+  border-color: var(--card-border) !important;
+}
+/* ===============================
+   INPUT TEXT VISIBILITY FIX
+   修正深色模式輸入文字消失
+=============================== */
+
+/* 強制指定輸入中文字顏色 */
+.input,
+input,
+textarea,
+select {
+  color: var(--card-text);
+  -webkit-text-fill-color: var(--card-text);
+}
+
+/* focus / active 狀態 */
+.input:focus,
+input:focus,
+textarea:focus,
+select:focus {
+  color: var(--card-text);
+  -webkit-text-fill-color: var(--card-text);
+}
+
+/* 選取反白時（避免整段消失） */
+.input::selection,
+input::selection,
+textarea::selection {
+  background-color: rgba(56, 189, 248, 0.35); /* 淡藍反白 */
+  color: #ffffff;
+}
+/* ===============================
+   INPUT BACKGROUND FORCE FIX
+   強制修正深色模式 input 白底（最終解）
+=============================== */
+
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+/* placeholder */
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+
+/* 反白選取時 */
+.dark input::selection,
+.dark textarea::selection {
+  background-color: rgba(56, 189, 248, 0.35);
+  color: #ffffff;
+}

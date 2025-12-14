@@ -1,0 +1,744 @@
+// v17 - 收入＋支出＋帳戶扣款 完整版 Transactions.jsx
+import { useMemo, useState } from "react";
+import { useStore } from "../hooks/usePersistentStore.jsx";
+import { useNavigate } from "react-router-dom";
+import { getInstallmentMonthlyAmount } from "../utils/installment.js";
+
+const PAYMENT_LABEL = {
+  cash: "現金",
+  mobile: "行動支付",
+  credit: "信用卡",
+};
+
+const FLOW_LABEL = {
+  expense: "支出",
+  income: "收入",
+};
+
+function formatCurrency(n) {
+  const v = Number(n) || 0;
+  return v.toLocaleString("zh-TW");
+}
+
+export default function TransactionsPage() {
+  const { state, addTransaction, deleteTransaction, addInstallment } = useStore();
+  const navigate = useNavigate();
+
+  const cards = Array.isArray(state.cards) ? state.cards : [];
+  const transactions = Array.isArray(state.transactions) ? state.transactions : [];
+  const accounts = Array.isArray(state.accounts) ? state.accounts : [];
+  const mobileWallets = Array.isArray(state.mobileWallets) ? state.mobileWallets : [];
+
+  // ------------------------
+  // ▼ 新增交易表單狀態
+  // ------------------------
+  const [flowType, setFlowType] = useState("expense"); // expense | income
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
+  const [paymentType, setPaymentType] = useState("cash"); // cash | mobile | credit
+  const [category, setCategory] = useState("");
+  const [note, setNote] = useState("");
+  const [cardId, setCardId] = useState("");
+  const [accountId, setAccountId] = useState(""); // 來源 / 入帳帳戶
+  const [mobileWalletId, setMobileWalletId] = useState(""); // 行動支付工具
+  const [mobileSourceKey, setMobileSourceKey] = useState(""); // 行動支付來源（acc:帳戶 / card:信用卡）
+
+  // 分期相關
+  const [isInstallment, setIsInstallment] = useState(false);
+  const [installmentMonths, setInstallmentMonths] = useState("3");
+
+  // 篩選
+  const [filterType, setFilterType] = useState("all");
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [sortKey, setSortKey] = useState("date_desc");
+  const [search, setSearch] = useState("");
+
+  const handleDelete = (id) => {
+    if (!window.confirm("確認要刪除這筆紀錄嗎？")) return;
+    deleteTransaction(id);
+  };
+
+  // ------------------------
+  // ▼ 分期預覽
+  // ------------------------
+  const previewInstallment = useMemo(() => {
+    if (flowType !== "expense") return null;
+    if (!isInstallment) return null;
+    if (paymentType !== "credit") return null;
+
+    const total = Number(amount) || 0;
+    const m = Number(installmentMonths) || 0;
+    if (!total || !m) return null;
+
+    const { first, base } = getInstallmentMonthlyAmount({
+      totalAmount: total,
+      months: m,
+    });
+
+    return { first, base, total, months: m };
+  }, [flowType, isInstallment, paymentType, amount, installmentMonths]);
+
+  // ------------------------
+  // ▼ 過濾與排序（舊交易）
+  // ------------------------
+  const filteredTransactions = useMemo(() => {
+    let list = [...transactions];
+
+    if (filterType !== "all") {
+      list = list.filter((tx) => tx.paymentType === filterType);
+    }
+    if (filterCategory !== "all") {
+      list = list.filter((tx) => tx.category === filterCategory);
+    }
+    if (search.trim()) {
+      const kw = search.trim().toLowerCase();
+      list = list.filter((tx) => {
+        return (
+          tx.title?.toLowerCase().includes(kw) ||
+          tx.note?.toLowerCase().includes(kw) ||
+          tx.category?.toLowerCase().includes(kw)
+        );
+      });
+    }
+
+    list.sort((a, b) => {
+      const aDate = a.date || "";
+      const bDate = b.date || "";
+      const aAmount = Number(a.amount) || 0;
+      const bAmount = Number(b.amount) || 0;
+
+      switch (sortKey) {
+        case "date_asc":
+          return aDate.localeCompare(bDate);
+        case "amount_desc":
+          return bAmount - aAmount;
+        case "amount_asc":
+          return aAmount - bAmount;
+        case "date_desc":
+        default:
+          return bDate.localeCompare(aDate);
+      }
+    });
+
+    return list;
+  }, [transactions, filterType, filterCategory, sortKey, search]);
+
+  const incomeTotal = useMemo(
+    () =>
+      filteredTransactions
+        .filter((tx) => tx.flowType === "income")
+        .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0),
+    [filteredTransactions]
+  );
+
+  const expenseTotal = useMemo(
+    () =>
+      filteredTransactions
+        .filter((tx) => tx.flowType !== "income")
+        .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0),
+    [filteredTransactions]
+  );
+
+  const netTotal = useMemo(
+    () => incomeTotal - expenseTotal,
+    [incomeTotal, expenseTotal]
+  );
+
+  const uniqueCategories = useMemo(() => {
+    const set = new Set();
+    transactions.forEach((tx) => {
+      if (tx.category) set.add(tx.category);
+    });
+    return Array.from(set);
+  }, [transactions]);
+
+  // ------------------------
+  // ▼ 可選帳戶（依情境）
+  // ------------------------
+  const expenseSourceAccounts = useMemo(
+    () => accounts,
+    [accounts]
+  );
+  const incomeTargetAccounts = useMemo(
+    () => accounts.filter((a) => a.type !== "credit"),
+    [accounts]
+  );
+  const creditCards = useMemo(
+    () => cards.filter((c) => c.type === "credit" || !c.type),
+    [cards]
+  );
+  const mobileWalletSourceOptions = useMemo(() => {
+    if (!mobileWalletId) return [];
+    const wallet = mobileWallets.find((w) => w.id === mobileWalletId);
+    if (!wallet) return [];
+    const opts = [];
+    const linkedAccountIds = Array.isArray(wallet.linkedAccountIds)
+      ? wallet.linkedAccountIds
+      : [];
+    const linkedCardIds = Array.isArray(wallet.linkedCardIds)
+      ? wallet.linkedCardIds
+      : [];
+    linkedAccountIds.forEach((id) => {
+      const acc = accounts.find((a) => a.id === id);
+      if (acc) {
+        opts.push({
+          key: `acc:${acc.id}`,
+          label: acc.name || "未命名帳戶",
+        });
+      }
+    });
+    linkedCardIds.forEach((id) => {
+      const card = cards.find((c) => c.id === id);
+      if (card) {
+        const bank = card.bankName ? `${card.bankName}·` : "";
+        opts.push({
+          key: `card:${card.id}`,
+          label: bank + (card.name || "未命名卡片"),
+        });
+      }
+    });
+    return opts;
+  }, [mobileWalletId, mobileWallets, accounts, cards]);
+
+
+  const paymentLabel = (type) => PAYMENT_LABEL[type] || type;
+  const findAccountName = (id) => {
+    if (!id) return null;
+    const acc = accounts.find((a) => a.id === id);
+    return acc ? acc.name : null;
+  };
+  const flowBadge = (tx) =>
+    tx.flowType === "income" ? (
+      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200">
+        收入
+      </span>
+    ) : (
+      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] text-rose-700 dark:bg-rose-900/40 dark:text-rose-200">
+        支出
+      </span>
+    );
+
+  // ------------------------
+  // ▼ 送出交易
+  // ------------------------
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const amt = Number(amount) || 0;
+    if (!amt) {
+      window.alert("請輸入金額");
+      return;
+    }
+    if (!date) {
+      window.alert("請選擇日期");
+      return;
+    }
+
+    // 帳戶邏輯：收入 → 增加入帳帳戶；支出 → 扣來源帳戶
+    let finalPaymentType = paymentType;
+    let finalCardId = cardId || "";
+    let finalAccountId = accountId || "";
+    let finalMobileWalletId = mobileWalletId || "";
+
+    // 行動支付：依綁定來源判斷實際付款類型（銀行帳戶 / 信用卡）
+    if (paymentType === "mobile" && flowType === "expense") {
+      if (!mobileWalletId) {
+        window.alert("請選擇行動支付工具");
+        return;
+      }
+      if (!mobileSourceKey) {
+        window.alert("請選擇行動支付來源帳戶或信用卡");
+        return;
+      }
+      const [kind, id] = mobileSourceKey.split(":");
+      if (kind === "card") {
+        finalPaymentType = "credit";
+        finalCardId = id;
+        finalAccountId = "";
+      } else if (kind === "acc") {
+        finalPaymentType = "mobile";
+        finalAccountId = id;
+        finalCardId = "";
+      }
+    }
+
+    // 支出不可讓帳戶變負數（你選 Q5-A）
+    if (flowType === "expense" && finalPaymentType !== "credit") {
+      const acc = accounts.find((a) => a.id === finalAccountId);
+      const current = Number(acc?.balance) || 0;
+      if (current - amt < 0) {
+        window.alert("帳戶餘額不足，無法新增這筆支出。");
+        return;
+      }
+    }
+
+    const baseTx = {
+      title,
+      amount: amt,
+      date,
+      paymentType: finalPaymentType,
+      category,
+      note,
+      cardId: finalCardId || undefined,
+      accountId: finalAccountId || undefined,
+      mobileWalletId: finalMobileWalletId || undefined,
+      flowType,
+    };
+
+    // 分期：只在支出 + 信用卡時建立
+    if (flowType === "expense" && finalPaymentType === "credit" && isInstallment) {
+      const m = Number(installmentMonths) || 0;
+      if (!m) {
+        window.alert("請設定分期期數");
+        return;
+      }
+
+      // 建立分期資料
+      addInstallment({
+        title: title || "信用卡分期",
+        cardId: finalCardId,
+        totalAmount: amt,
+        months: m,
+        startDate: date,
+      });
+
+      // 不額外建立一般交易，避免 double-count
+    } else {
+      addTransaction(baseTx);
+    }
+
+    // 若為支出且來源帳戶存在且不是信用卡 → 扣款
+    if (flowType === "expense" && finalPaymentType !== "credit") {
+      const acc = accounts.find((a) => a.id === finalAccountId);
+      if (acc) {
+        acc.balance = (Number(acc.balance) || 0) - amt;
+      }
+    }
+
+    // 若為收入 → 增加入帳帳戶
+    if (flowType === "income") {
+      const acc = accounts.find((a) => a.id === finalAccountId);
+      if (acc) {
+        acc.balance = (Number(acc.balance) || 0) + amt;
+      }
+    }
+
+    window.alert("已新增紀錄");
+    setTitle("");
+    setAmount("");
+    setDate("");
+    setCategory("");
+    setNote("");
+    setMobileWalletId("");
+    setMobileSourceKey("");
+    setIsInstallment(false);
+    setInstallmentMonths("3");
+  };
+
+  return (
+    <section className="space-y-4">
+      <header className="pt-2">
+        <h2 className="text-lg font-semibold tracking-tight">消費與收入紀錄</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          記錄一般消費、信用卡分期與收入，並可依支付方式、分類與關鍵字快速查詢。
+        </p>
+      </header>
+
+      {/* 新增交易表單 */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <form className="space-y-3" onSubmit={handleSubmit}>
+          {/* 收入 / 支出切換 */}
+          <div className="flex gap-2">
+            {["expense", "income"].map((ft) => (
+              <button
+                key={ft}
+                type="button"
+                onClick={() => {
+                  setFlowType(ft);
+                  if (ft === "income") {
+                    setPaymentType("cash");
+                    setIsInstallment(false);
+                  }
+                }}
+                className={`flex-1 rounded-2xl border px-2 py-1.5 text-xs font-medium ${
+                  flowType === ft
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-900/40 dark:text-emerald-100"
+                    : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                }`}
+              >
+                {FLOW_LABEL[ft]}
+              </button>
+            ))}
+          </div>
+
+          {/* 標題 & 金額 */}
+          <div className="grid gap-3 sm:grid-cols-[2fr,1fr]">
+            <div>
+              <label className="mb-1 block text-xs font-semibold">名稱</label>
+              <input
+                className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="例如：午餐・薪水・退稅"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">金額</label>
+              <input
+                type="number"
+                className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0"
+                min="0"
+              />
+            </div>
+          </div>
+
+          {/* 日期 */}
+          <div>
+            <label className="mb-1 block text-xs font-semibold">日期</label>
+            <input
+              type="date"
+              className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
+
+          {/* 支付方式（只在支出時顯示） */}
+          {flowType === "expense" && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">支付方式</label>
+                <div className="flex gap-2">
+                  {["cash", "mobile", "credit"].map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => {
+                                          setPaymentType(type);
+                                          if (type !== "credit") setIsInstallment(false);
+
+                                         // ⭐ 重置行動支付狀態
+                                         setMobileWalletId("");
+                                         setMobileSourceKey("");
+                                        }}
+
+                      className={`flex-1 rounded-2xl border px-2 py-1.5 text-xs font-medium ${
+                        paymentType === type
+                          ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-900/40 dark:text-indigo-100"
+                          : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                      }`}
+                    >
+                      {paymentLabel(type)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 支付帳戶 / 來源 */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold">
+                  {paymentType === "credit"
+                    ? "信用卡"
+                    : paymentType === "mobile"
+                    ? "行動支付 & 來源"
+                    : "來源帳戶"}
+                </label>
+
+                {paymentType === "credit" && (
+                  <select
+                    className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                    value={cardId}
+                    onChange={(e) => setCardId(e.target.value)}
+                  >
+                    <option value="">請選擇信用卡</option>
+                    {creditCards.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {paymentType === "mobile" && (
+                  <div className="space-y-2">
+                    <select
+                      className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                      value={mobileWalletId}
+                      onChange={(e) => {
+                        setMobileWalletId(e.target.value);
+                        setMobileSourceKey("");
+                      }}
+                    >
+                      <option value="">請選擇行動支付工具</option>
+                      {mobileWallets.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                      value={mobileSourceKey}
+                      onChange={(e) => setMobileSourceKey(e.target.value)}
+                      disabled={!mobileWalletId || mobileWalletSourceOptions.length === 0}
+                    >
+                      <option value="">
+                        {mobileWalletId
+                          ? "請選擇來源帳戶 / 信用卡"
+                          : "請先選擇行動支付工具"}
+                      </option>
+                      {mobileWalletSourceOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {paymentType !== "credit" && paymentType !== "mobile" && (
+                  <select
+                    className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                  >
+                    <option value="">請選擇帳戶</option>
+                    {expenseSourceAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+{/* 分期設定（信用卡支出時才顯示） */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold">分期</label>
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={isInstallment}
+                      onChange={(e) => setIsInstallment(e.target.checked)}
+                      disabled={paymentType !== "credit"}
+                    />
+                    啟用分期
+                  </label>
+                  {isInstallment && (
+                    <select
+                      className="rounded-2xl border border-slate-300 bg-slate-50 px-2 py-1 text-xs outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                      value={installmentMonths}
+                      onChange={(e) => setInstallmentMonths(e.target.value)}
+                    >
+                      {[3, 6, 12, 18, 24].map((m) => (
+                        <option key={m} value={m}>
+                          {m} 期
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                {previewInstallment && (
+                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    首期約 {formatCurrency(previewInstallment.first)} 元，其餘每期{" "}
+                    {formatCurrency(previewInstallment.base)} 元，共{" "}
+                    {previewInstallment.months} 期。
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 收入的入帳帳戶 */}
+          {flowType === "income" && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold">入帳帳戶</label>
+              <select
+                className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+              >
+                <option value="">請選擇帳戶</option>
+                {incomeTargetAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* 分類 & 備註 */}
+          <div className="grid gap-3 sm:grid-cols-[1fr,2fr]">
+            <div>
+              <label className="mb-1 block text-xs font-semibold">
+                {flowType === "income" ? "收入類別" : "支出分類"}
+              </label>
+              <input
+                className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder={flowType === "income" ? "薪資 / 獎金 / 利息 ..." : "餐飲 / 交通 / 網購 ..."}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">備註</label>
+              <textarea
+                className="h-16 w-full resize-none rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs outline-none dark:border-slate-600 dark:bg-slate-900/60"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="可補充說明，例：活動、對象、備註等"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="rounded-2xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-500 active:scale-95"
+            >
+              新增紀錄
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* 篩選與列表 */}
+      <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* 搜尋 */}
+          <div className="flex-1">
+            <input
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none dark:border-slate-600 dark:bg-slate-900/60"
+              placeholder="搜尋名稱 / 備註 / 分類..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          {/* 支付方式篩選 */}
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] text-slate-500">支付：</span>
+            <select
+              className="rounded-2xl border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] outline-none dark:border-slate-600 dark:bg-slate-900/60"
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+            >
+              <option value="all">全部</option>
+              <option value="cash">現金</option>
+              <option value="mobile">行動支付</option>
+              <option value="credit">信用卡</option>
+            </select>
+          </div>
+
+          {/* 分類篩選 */}
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] text-slate-500">分類：</span>
+            <select
+              className="rounded-2xl border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] outline-none dark:border-slate-600 dark:bg-slate-900/60"
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+            >
+              <option value="all">全部</option>
+              {uniqueCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 排序 */}
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] text-slate-500">排序：</span>
+            <select
+              className="rounded-2xl border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] outline-none dark:border-slate-600 dark:bg-slate-900/60"
+              value={sortKey}
+              onChange={(e) => setSortKey(e.target.value)}
+            >
+              <option value="date_desc">日期：新→舊</option>
+              <option value="date_asc">日期：舊→新</option>
+              <option value="amount_desc">金額：高→低</option>
+              <option value="amount_asc">金額：低→高</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-1 text-[11px] text-slate-500">
+          <div>收入：{formatCurrency(incomeTotal)} 元</div>
+          <div>支出：{formatCurrency(expenseTotal)} 元</div>
+          <div>結餘：{formatCurrency(netTotal)} 元</div>
+          <div>共 {filteredTransactions.length} 筆紀錄</div>
+        </div>
+
+        {/* 列表 */}
+        {filteredTransactions.length === 0 ? (
+          <p className="py-4 text-center text-xs text-slate-500">
+            尚未有任何紀錄，可從上方表單新增支出或收入。
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {filteredTransactions.map((tx) => (
+              <div
+                key={tx.id}
+                className="flex items-start justify-between rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/60"
+              >
+                <div>
+                  <div className="flex items-center gap-1">
+                    <span className="font-medium">{tx.title || "未命名紀錄"}</span>
+                    {flowBadge(tx)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {tx.date} ·{" "}
+                    {tx.flowType === "income"
+                      ? findAccountName(tx.accountId) || "收入入帳"
+                      : paymentLabel(tx.paymentType)}{" "}
+                    {tx.category ? `· ${tx.category}` : ""}
+                  </div>
+                  {tx.note && (
+                    <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      {tx.note}
+                    </div>
+                  )}
+                </div>
+                <div className="text-right">
+                  <div
+                    className={`text-sm font-semibold ${
+                      tx.flowType === "income"
+                        ? "text-emerald-600 dark:text-emerald-300"
+                        : "text-slate-900 dark:text-slate-50"
+                    }`}
+                  >
+                    {tx.flowType === "income" ? "+" : "-"}
+                    {formatCurrency(tx.amount)} 元
+                  </div>
+                  <div className="mt-1 flex gap-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/transactions/edit/${tx.id}`)}
+                      className="rounded-2xl border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200"
+                    >
+                      編輯
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(tx.id)}
+                      className="rounded-2xl border border-red-300 px-2 py-0.5 text-[11px] text-red-600 hover:bg-red-50"
+                    >
+                      刪除
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
