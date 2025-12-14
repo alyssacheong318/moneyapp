@@ -140,10 +140,7 @@ export default function TransactionsPage() {
     [filteredTransactions]
   );
 
-  const netTotal = useMemo(
-    () => incomeTotal - expenseTotal,
-    [incomeTotal, expenseTotal]
-  );
+  const netTotal = useMemo(() => incomeTotal - expenseTotal, [incomeTotal, expenseTotal]);
 
   const uniqueCategories = useMemo(() => {
     const set = new Set();
@@ -156,38 +153,31 @@ export default function TransactionsPage() {
   // ------------------------
   // ▼ 可選帳戶（依情境）
   // ------------------------
-  const expenseSourceAccounts = useMemo(
-    () => accounts,
-    [accounts]
-  );
-  const incomeTargetAccounts = useMemo(
-    () => accounts.filter((a) => a.type !== "credit"),
-    [accounts]
-  );
-  const creditCards = useMemo(
-    () => cards.filter((c) => c.type === "credit" || !c.type),
-    [cards]
-  );
+  const expenseSourceAccounts = useMemo(() => accounts, [accounts]);
+
+  const incomeTargetAccounts = useMemo(() => accounts.filter((a) => a.type !== "credit"), [accounts]);
+
+  const creditCards = useMemo(() => cards.filter((c) => c.type === "credit" || !c.type), [cards]);
+
   const mobileWalletSourceOptions = useMemo(() => {
     if (!mobileWalletId) return [];
     const wallet = mobileWallets.find((w) => w.id === mobileWalletId);
     if (!wallet) return [];
+
     const opts = [];
-    const linkedAccountIds = Array.isArray(wallet.linkedAccountIds)
-      ? wallet.linkedAccountIds
-      : [];
-    const linkedCardIds = Array.isArray(wallet.linkedCardIds)
-      ? wallet.linkedCardIds
-      : [];
+    const linkedAccountIds = Array.isArray(wallet.linkedAccountIds) ? wallet.linkedAccountIds : [];
+    const linkedCardIds = Array.isArray(wallet.linkedCardIds) ? wallet.linkedCardIds : [];
+
     linkedAccountIds.forEach((id) => {
       const acc = accounts.find((a) => a.id === id);
       if (acc) {
         opts.push({
           key: `acc:${acc.id}`,
           label: `🏦${acc.name || "未命名帳戶"}（銀行）`,
-              });
+        });
       }
     });
+
     linkedCardIds.forEach((id) => {
       const card = cards.find((c) => c.id === id);
       if (card) {
@@ -195,62 +185,66 @@ export default function TransactionsPage() {
         opts.push({
           key: `card:${card.id}`,
           label: `💳${bank}${card.name || "未命名卡片"}（信用卡）`,
-              });
+        });
       }
     });
-opts.sort((a, b) => {
-  const aIsCard = a.key.startsWith("card:");
-  const bIsCard = b.key.startsWith("card:");
 
-  // 銀行優先，信用卡後
-  if (aIsCard !== bIsCard) {
-    return aIsCard ? 1 : -1;
-  }
+    // 銀行優先，信用卡後；同類型照 label 排序
+    opts.sort((a, b) => {
+      const aIsCard = a.key.startsWith("card:");
+      const bIsCard = b.key.startsWith("card:");
+      if (aIsCard !== bIsCard) return aIsCard ? 1 : -1;
+      return a.label.localeCompare(b.label, "zh-Hant");
+    });
 
-  // 同類型照 label 排序
-  return a.label.localeCompare(b.label, "zh-Hant");
-});
     return opts;
   }, [mobileWalletId, mobileWallets, accounts, cards]);
-// ⭐ v25-2 Commit A1
-// 行動支付來源：只有一個時自動選取
-useEffect(() => {
-  if (
-    paymentType === "mobile" &&
-    mobileWalletId &&
-    mobileWalletSourceOptions.length === 1 &&
-    !mobileSourceKey
-  ) {
-    setMobileSourceKey(mobileWalletSourceOptions[0].key);
-  }
-}, [
-  paymentType,
-  mobileWalletId,
-  mobileWalletSourceOptions,
-  mobileSourceKey,
-]);
-// ⭐ B2：交易列表顯示用（不動資料）
-const getMobilePayLabel = (tx) => {
-  if (tx.paymentType !== "mobile") return "LINE Pay";
 
-  if (tx.mobileSourceKey?.startsWith("acc:")) {
-    return "LINE Pay（銀行）";
-  }
-
-  if (tx.mobileSourceKey?.startsWith("card:")) {
-    return "LINE Pay（信用卡）";
-  }
-
-  return "LINE Pay";
-};
-
+  // ⭐ v25-2 Commit A1：行動支付來源只有一個時自動選取
+  useEffect(() => {
+    if (
+      paymentType === "mobile" &&
+      mobileWalletId &&
+      mobileWalletSourceOptions.length === 1 &&
+      !mobileSourceKey
+    ) {
+      setMobileSourceKey(mobileWalletSourceOptions[0].key);
+    }
+  }, [paymentType, mobileWalletId, mobileWalletSourceOptions, mobileSourceKey]);
 
   const paymentLabel = (type) => PAYMENT_LABEL[type] || type;
-  const findAccountName = (id) => {
-    if (!id) return null;
-    const acc = accounts.find((a) => a.id === id);
-    return acc ? acc.name : null;
+
+  // ⭐ B3：通用 Badge（UI only）
+  const Badge = ({ children, tone = "slate" }) => {
+    const tones = {
+      slate: "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200",
+      indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-700/30 dark:text-indigo-200",
+      emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-700/30 dark:text-emerald-200",
+      teal: "bg-teal-100 text-teal-700 dark:bg-teal-700/30 dark:text-teal-200",
+      amber: "bg-amber-100 text-amber-700 dark:bg-amber-700/30 dark:text-amber-200",
+    };
+
+    return (
+      <span
+        className={`inline-flex items-center rounded-full px-2 py-[2px] text-[10px] font-medium ${tones[tone]}`}
+      >
+        {children}
+      </span>
+    );
   };
+
+  // ⭐ B3：支付方式 Badge（顯示用）
+  const renderPaymentBadge = (tx) => {
+    if (tx.paymentType === "mobile") {
+      if (tx.mobileSourceKey?.startsWith("acc:")) return <Badge tone="emerald">LINE Pay（銀行）</Badge>;
+      if (tx.mobileSourceKey?.startsWith("card:")) return <Badge tone="teal">LINE Pay（信用卡）</Badge>;
+      return <Badge tone="amber">LINE Pay（未綁定）</Badge>;
+    }
+    if (tx.paymentType === "credit") return <Badge tone="indigo">信用卡</Badge>;
+    if (tx.paymentType === "cash") return <Badge tone="slate">現金</Badge>;
+    return <Badge tone="slate">{paymentLabel(tx.paymentType)}</Badge>;
+  };
+
   const flowBadge = (tx) =>
     tx.flowType === "income" ? (
       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200">
@@ -268,31 +262,20 @@ const getMobilePayLabel = (tx) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     const amt = Number(amount) || 0;
-    if (!amt) {
-      window.alert("請輸入金額");
-      return;
-    }
-    if (!date) {
-      window.alert("請選擇日期");
-      return;
-    }
+    if (!amt) return window.alert("請輸入金額");
+    if (!date) return window.alert("請選擇日期");
 
-    // 帳戶邏輯：收入 → 增加入帳帳戶；支出 → 扣來源帳戶
     let finalPaymentType = paymentType;
     let finalCardId = cardId || "";
     let finalAccountId = accountId || "";
     let finalMobileWalletId = mobileWalletId || "";
+    let finalMobileSourceKey = mobileSourceKey || "";
 
     // 行動支付：依綁定來源判斷實際付款類型（銀行帳戶 / 信用卡）
     if (paymentType === "mobile" && flowType === "expense") {
-      if (!mobileWalletId) {
-        window.alert("請選擇行動支付工具");
-        return;
-      }
-      if (!mobileSourceKey) {
-        window.alert("請選擇行動支付來源帳戶或信用卡");
-        return;
-      }
+      if (!mobileWalletId) return window.alert("請選擇行動支付工具");
+      if (!mobileSourceKey) return window.alert("請選擇行動支付來源帳戶或信用卡");
+
       const [kind, id] = mobileSourceKey.split(":");
       if (kind === "card") {
         finalPaymentType = "credit";
@@ -305,14 +288,11 @@ const getMobilePayLabel = (tx) => {
       }
     }
 
-    // 支出不可讓帳戶變負數（你選 Q5-A）
+    // 支出不可讓帳戶變負數（信用卡除外）
     if (flowType === "expense" && finalPaymentType !== "credit") {
       const acc = accounts.find((a) => a.id === finalAccountId);
       const current = Number(acc?.balance) || 0;
-      if (current - amt < 0) {
-        window.alert("帳戶餘額不足，無法新增這筆支出。");
-        return;
-      }
+      if (current - amt < 0) return window.alert("帳戶餘額不足，無法新增這筆支出。");
     }
 
     const baseTx = {
@@ -325,18 +305,14 @@ const getMobilePayLabel = (tx) => {
       cardId: finalCardId || undefined,
       accountId: finalAccountId || undefined,
       mobileWalletId: finalMobileWalletId || undefined,
+      mobileSourceKey: finalMobileSourceKey || undefined, // ✅ 保留來源資訊供列表顯示
       flowType,
     };
 
     // 分期：只在支出 + 信用卡時建立
     if (flowType === "expense" && finalPaymentType === "credit" && isInstallment) {
       const m = Number(installmentMonths) || 0;
-      if (!m) {
-        window.alert("請設定分期期數");
-        return;
-      }
-
-      // 建立分期資料
+      if (!m) return window.alert("請設定分期期數");
       addInstallment({
         title: title || "信用卡分期",
         cardId: finalCardId,
@@ -344,8 +320,6 @@ const getMobilePayLabel = (tx) => {
         months: m,
         startDate: date,
       });
-
-      // 不額外建立一般交易，避免 double-count
     } else {
       addTransaction(baseTx);
     }
@@ -353,17 +327,13 @@ const getMobilePayLabel = (tx) => {
     // 若為支出且來源帳戶存在且不是信用卡 → 扣款
     if (flowType === "expense" && finalPaymentType !== "credit") {
       const acc = accounts.find((a) => a.id === finalAccountId);
-      if (acc) {
-        acc.balance = (Number(acc.balance) || 0) - amt;
-      }
+      if (acc) acc.balance = (Number(acc.balance) || 0) - amt;
     }
 
     // 若為收入 → 增加入帳帳戶
     if (flowType === "income") {
       const acc = accounts.find((a) => a.id === finalAccountId);
-      if (acc) {
-        acc.balance = (Number(acc.balance) || 0) + amt;
-      }
+      if (acc) acc.balance = (Number(acc.balance) || 0) + amt;
     }
 
     window.alert("已新增紀錄");
@@ -460,14 +430,12 @@ const getMobilePayLabel = (tx) => {
                       key={type}
                       type="button"
                       onClick={() => {
-                                          setPaymentType(type);
-                                          if (type !== "credit") setIsInstallment(false);
-
-                                         // ⭐ 重置行動支付狀態
-                                         setMobileWalletId("");
-                                         setMobileSourceKey("");
-                                        }}
-
+                        setPaymentType(type);
+                        if (type !== "credit") setIsInstallment(false);
+                        // 重置行動支付狀態
+                        setMobileWalletId("");
+                        setMobileSourceKey("");
+                      }}
                       className={`flex-1 rounded-2xl border px-2 py-1.5 text-xs font-medium ${
                         paymentType === type
                           ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-900/40 dark:text-indigo-100"
@@ -530,9 +498,7 @@ const getMobilePayLabel = (tx) => {
                       disabled={!mobileWalletId || mobileWalletSourceOptions.length === 0}
                     >
                       <option value="">
-                        {mobileWalletId
-                          ? "請選擇來源帳戶 / 信用卡"
-                          : "請先選擇行動支付工具"}
+                        {mobileWalletId ? "請選擇來源帳戶 / 信用卡" : "請先選擇行動支付工具"}
                       </option>
                       {mobileWalletSourceOptions.map((opt) => (
                         <option key={opt.key} value={opt.key}>
@@ -540,11 +506,12 @@ const getMobilePayLabel = (tx) => {
                         </option>
                       ))}
                     </select>
-{mobileWalletId && mobileWalletSourceOptions.length === 0 && (
-  <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
-    此行動支付尚未綁定任何帳戶或信用卡，請先至「設定 → 行動支付設定」進行設定。
-  </div>
-)}
+
+                    {mobileWalletId && mobileWalletSourceOptions.length === 0 && (
+                      <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                        此行動支付尚未綁定任何帳戶或信用卡，請先至「設定 → 行動支付設定」進行設定。
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -564,7 +531,7 @@ const getMobilePayLabel = (tx) => {
                 )}
               </div>
 
-{/* 分期設定（信用卡支出時才顯示） */}
+              {/* 分期設定（信用卡支出時才顯示） */}
               <div>
                 <label className="mb-1 block text-xs font-semibold">分期</label>
                 <div className="flex items-center gap-2">
@@ -594,8 +561,7 @@ const getMobilePayLabel = (tx) => {
                 {previewInstallment && (
                   <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     首期約 {formatCurrency(previewInstallment.first)} 元，其餘每期{" "}
-                    {formatCurrency(previewInstallment.base)} 元，共{" "}
-                    {previewInstallment.months} 期。
+                    {formatCurrency(previewInstallment.base)} 元，共 {previewInstallment.months} 期。
                   </div>
                 )}
               </div>
@@ -736,26 +702,33 @@ const getMobilePayLabel = (tx) => {
                 key={tx.id}
                 className="flex items-start justify-between rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/60"
               >
+                {/* 左側 */}
                 <div>
                   <div className="flex items-center gap-1">
                     <span className="font-medium">{tx.title || "未命名紀錄"}</span>
                     {flowBadge(tx)}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    {tx.date} ·{" "}
-                    {tx.flowType === "income"
-                      ? findAccountName(tx.accountId) || "收入入帳"
-                      :  tx.paymentType === "mobile"
-                                              ? getMobilePayLabel(tx)
-                                              : paymentLabel(tx.paymentType)}{" "}
-                    {tx.category ? `· ${tx.category}` : ""}
+
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{tx.date}</span>
+
+                    {tx.flowType === "income" ? (
+                      <Badge tone="emerald">收入</Badge>
+                    ) : (
+                      <Badge tone="slate">支出</Badge>
+                    )}
+
+                    {tx.flowType !== "income" && renderPaymentBadge(tx)}
+
+                    {tx.category && (
+                      <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
+                        · {tx.category}
+                      </span>
+                    )}
                   </div>
-                  {tx.note && (
-                    <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      {tx.note}
-                    </div>
-                  )}
                 </div>
+
+                {/* 右側 */}
                 <div className="text-right">
                   <div
                     className={`text-sm font-semibold ${
@@ -767,6 +740,7 @@ const getMobilePayLabel = (tx) => {
                     {tx.flowType === "income" ? "+" : "-"}
                     {formatCurrency(tx.amount)} 元
                   </div>
+
                   <div className="mt-1 flex gap-1 text-[11px]">
                     <button
                       type="button"
