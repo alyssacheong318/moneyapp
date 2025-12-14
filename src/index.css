@@ -205,3 +205,28 @@ textarea::selection {
   background-color: rgba(56, 189, 248, 0.35);
   color: #ffffff;
 }
+
+/* ===============================
+   v25-1 Commit 4 FINAL GUARD
+   Form elements last-resort fix
+=============================== */
+
+input,
+select,
+textarea {
+  background-color: var(--bg-input) !important;
+  color: var(--text-primary) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted) !important;
+}
+
+/* select dropdown options（避免白底白字） */
+select option {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+}
+
