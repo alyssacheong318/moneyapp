@@ -1,5 +1,5 @@
 // v17 - 收入＋支出＋帳戶扣款 完整版 Transactions.jsx
-import { useMemo, useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useStore } from "../hooks/usePersistentStore.jsx";
 import { useNavigate } from "react-router-dom";
 import { getInstallmentMonthlyAmount } from "../utils/installment.js";
@@ -184,8 +184,8 @@ export default function TransactionsPage() {
       if (acc) {
         opts.push({
           key: `acc:${acc.id}`,
-          label: acc.name || "未命名帳戶",
-        });
+          label: `${acc.name || "未命名帳戶"}（銀行）`,
+              });
       }
     });
     linkedCardIds.forEach((id) => {
@@ -194,12 +194,29 @@ export default function TransactionsPage() {
         const bank = card.bankName ? `${card.bankName}·` : "";
         opts.push({
           key: `card:${card.id}`,
-          label: bank + (card.name || "未命名卡片"),
-        });
+          label: `${bank}${card.name || "未命名卡片"}（信用卡）`,
+              });
       }
     });
     return opts;
   }, [mobileWalletId, mobileWallets, accounts, cards]);
+// ⭐ v25-2 Commit A1
+// 行動支付來源：只有一個時自動選取
+useEffect(() => {
+  if (
+    paymentType === "mobile" &&
+    mobileWalletId &&
+    mobileWalletSourceOptions.length === 1 &&
+    !mobileSourceKey
+  ) {
+    setMobileSourceKey(mobileWalletSourceOptions[0].key);
+  }
+}, [
+  paymentType,
+  mobileWalletId,
+  mobileWalletSourceOptions,
+  mobileSourceKey,
+]);
 
 
   const paymentLabel = (type) => PAYMENT_LABEL[type] || type;
@@ -497,6 +514,11 @@ export default function TransactionsPage() {
                         </option>
                       ))}
                     </select>
+{mobileWalletId && mobileWalletSourceOptions.length === 0 && (
+  <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+    此行動支付尚未綁定任何帳戶或信用卡，請先至「設定 → 行動支付設定」進行設定。
+  </div>
+)}
                   </div>
                 )}
 
