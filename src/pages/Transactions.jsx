@@ -184,7 +184,7 @@ export default function TransactionsPage() {
       if (acc) {
         opts.push({
           key: `acc:${acc.id}`,
-          label: `${acc.name || "未命名帳戶"}（銀行）`,
+          label: `🏦${acc.name || "未命名帳戶"}（銀行）`,
               });
       }
     });
@@ -194,7 +194,7 @@ export default function TransactionsPage() {
         const bank = card.bankName ? `${card.bankName}·` : "";
         opts.push({
           key: `card:${card.id}`,
-          label: `${bank}${card.name || "未命名卡片"}（信用卡）`,
+          label: `💳${bank}${card.name || "未命名卡片"}（信用卡）`,
               });
       }
     });
