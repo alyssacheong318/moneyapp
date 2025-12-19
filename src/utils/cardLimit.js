@@ -17,7 +17,7 @@ export function computeInstallmentUsed(inst, now = new Date()) {
 export function computeSingleSpendingUsed(cardId, transactions = []) {
   return transactions
     .filter((tx) => tx.cardId === cardId && !tx.installmentId && tx.flowType === "expense")
-    .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+    .reduce((sum, tx) => sum + Math.abs(Number(tx.amount || 0)), 0);
 }
 
 /**

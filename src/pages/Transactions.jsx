@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useStore } from "../hooks/usePersistentStore.jsx";
 import { useNavigate } from "react-router-dom";
 import { getInstallmentMonthlyAmount } from "../utils/installment.js";
+import { isExpense, isIncome } from "../utils/txPredicate.js";
 
 const PAYMENT_LABEL = {
   cash: "現金",
@@ -32,7 +33,7 @@ export default function TransactionsPage() {
   // ------------------------
   // ▼ 新增交易表單狀態
   // ------------------------
-  const [flowType, setFlowType] = useState("expense"); // expense | income
+  const [flowType, setFlowType] = useState("expense"); // expense | income | transfer
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
@@ -83,7 +84,13 @@ export default function TransactionsPage() {
   // ▼ 過濾與排序（舊交易）
   // ------------------------
   const filteredTransactions = useMemo(() => {
-    let list = [...transactions];
+    // Exclude transfers and credit-card payments from the "消費" list to avoid double counting.
+    let list = [...transactions].filter((tx) => {
+      if ((tx.flowType || tx.type) === "transfer") return false;
+      if (tx?.transferType === "cc_payment") return false;
+      if (String(tx?.category || "").trim() === "信用卡繳款") return false;
+      return true;
+    });
 
     if (filterType !== "all") {
       list = list.filter((tx) => tx.paymentType === filterType);
@@ -124,28 +131,27 @@ export default function TransactionsPage() {
     return list;
   }, [transactions, filterType, filterCategory, sortKey, search]);
 
-  const incomeTotal = useMemo(
-    () =>
-      filteredTransactions
-        .filter((tx) => tx.flowType === "income")
-        .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0),
-    [filteredTransactions]
-  );
+  const incomeTotal = useMemo(() => {
+    return filteredTransactions
+      .filter((tx) => isIncome(tx))
+      .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
+  }, [filteredTransactions]);
 
-  const expenseTotal = useMemo(
-    () =>
-      filteredTransactions
-        .filter((tx) => tx.flowType !== "income")
-        .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0),
-    [filteredTransactions]
-  );
+  const expenseTotal = useMemo(() => {
+    return filteredTransactions
+      .filter((tx) => isExpense(tx))
+      .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
+  }, [filteredTransactions]);
 
   const netTotal = useMemo(() => incomeTotal - expenseTotal, [incomeTotal, expenseTotal]);
 
   const uniqueCategories = useMemo(() => {
     const set = new Set();
     transactions.forEach((tx) => {
-      if (tx.category) set.add(tx.category);
+      if (!tx.category) return;
+      if (tx?.transferType === "cc_payment") return;
+      if (String(tx.category).trim() === "信用卡繳款") return;
+      set.add(tx.category);
     });
     return Array.from(set);
   }, [transactions]);
@@ -154,9 +160,7 @@ export default function TransactionsPage() {
   // ▼ 可選帳戶（依情境）
   // ------------------------
   const expenseSourceAccounts = useMemo(() => accounts, [accounts]);
-
   const incomeTargetAccounts = useMemo(() => accounts.filter((a) => a.type !== "credit"), [accounts]);
-
   const creditCards = useMemo(() => cards.filter((c) => c.type === "credit" || !c.type), [cards]);
 
   const mobileWalletSourceOptions = useMemo(() => {
@@ -189,7 +193,6 @@ export default function TransactionsPage() {
       }
     });
 
-    // 銀行優先，信用卡後；同類型照 label 排序
     opts.sort((a, b) => {
       const aIsCard = a.key.startsWith("card:");
       const bIsCard = b.key.startsWith("card:");
@@ -200,7 +203,6 @@ export default function TransactionsPage() {
     return opts;
   }, [mobileWalletId, mobileWallets, accounts, cards]);
 
-  // ⭐ v25-2 Commit A1：行動支付來源只有一個時自動選取
   useEffect(() => {
     if (
       paymentType === "mobile" &&
@@ -214,26 +216,39 @@ export default function TransactionsPage() {
 
   const paymentLabel = (type) => PAYMENT_LABEL[type] || type;
 
-  // ⭐ B3：通用 Badge（UI only）
-  const Badge = ({ children, tone = "slate" }) => {
-    const tones = {
-      slate: "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200",
-      indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-700/30 dark:text-indigo-200",
-      emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-700/30 dark:text-emerald-200",
-      teal: "bg-teal-100 text-teal-700 dark:bg-teal-700/30 dark:text-teal-200",
-      amber: "bg-amber-100 text-amber-700 dark:bg-amber-700/30 dark:text-amber-200",
-    };
+  // ⭐ 通用 Badge
+  const toneClass = {
+    slate: "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200",
+    indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-700/30 dark:text-indigo-200",
+    emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-700/30 dark:text-emerald-200",
+    teal: "bg-teal-100 text-teal-700 dark:bg-teal-700/30 dark:text-teal-200",
+    amber: "bg-amber-100 text-amber-700 dark:bg-amber-700/30 dark:text-amber-200",
+  };
 
+  const Badge = ({ children, tone = "slate" }) => {
     return (
       <span
-        className={`inline-flex items-center rounded-full px-2 py-[2px] text-[10px] font-medium ${tones[tone]}`}
+        className={`inline-flex items-center rounded-full px-2 py-[2px] text-[10px] font-medium ${toneClass[tone] || toneClass.slate}`}
       >
         {children}
       </span>
     );
   };
 
-  // ⭐ B3：支付方式 Badge（顯示用）
+  const BadgeButton = ({ children, tone = "slate", onClick, title }) => {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        className={`inline-flex items-center rounded-full px-2 py-[2px] text-[10px] font-medium ${toneClass[tone] || toneClass.slate} hover:underline active:opacity-80`}
+      >
+        {children}
+      </button>
+    );
+  };
+
+  // ⭐ 支付方式 Badge（保留你原本的）
   const renderPaymentBadge = (tx) => {
     if (tx.paymentType === "mobile") {
       if (tx.mobileSourceKey?.startsWith("acc:")) return <Badge tone="emerald">LINE Pay（銀行）</Badge>;
@@ -241,8 +256,126 @@ export default function TransactionsPage() {
       return <Badge tone="amber">LINE Pay（未綁定）</Badge>;
     }
     if (tx.paymentType === "credit") return <Badge tone="indigo">信用卡</Badge>;
-    if (tx.paymentType === "cash") return <Badge tone="slate">現金</Badge>;
+    if (tx.paymentType === "cash") {
+      const acc = tx.accountId ? accounts.find((a) => a.id === tx.accountId) : null;
+      if (acc) {
+        const isBank = (acc.type || "").toLowerCase() === "bank";
+        return <Badge tone={isBank ? "emerald" : "slate"}>{isBank ? `銀行｜${acc.name}` : `現金｜${acc.name}`}</Badge>;
+      }
+      return <Badge tone="slate">現金</Badge>;
+    }
     return <Badge tone="slate">{paymentLabel(tx.paymentType)}</Badge>;
+  };
+
+  // ✅ 帳戶 Badge：可點擊 → /assets?openAccountId=xxx（只對 assets 頁存在的 id 啟用）
+  const renderAccountBadge = (tx) => {
+    const assetIds = new Set([
+      ...accounts.map((a) => a.id),
+      ...mobileWallets.map((w) => w.id),
+    ]);
+
+    const goAssets = (id) => {
+      if (!id) return;
+      navigate(`/assets?openAccountId=${encodeURIComponent(id)}`);
+    };
+
+    // 收入：入帳帳戶
+    if (tx.flowType === "income") {
+      const acc = tx.accountId ? accounts.find((a) => a.id === tx.accountId) : null;
+      if (!acc?.name) return null;
+
+      const label = `入帳｜${acc.name}`;
+      const clickable = assetIds.has(acc.id);
+
+      return clickable ? (
+        <BadgeButton tone="emerald" onClick={() => goAssets(acc.id)} title="前往資產頁並展開帳戶">
+          {label}
+        </BadgeButton>
+      ) : (
+        <Badge tone="emerald">{label}</Badge>
+      );
+    }
+
+    // 支出：行動支付（錢包本身在資產頁一定存在；若不存在就退回）
+    if (tx.paymentType === "mobile") {
+      const w = tx.mobileWalletId ? mobileWallets.find((x) => x.id === tx.mobileWalletId) : null;
+      const walletName = w?.name || "行動支付";
+
+      // 優先：點錢包（資產頁有 wallet）
+      if (w?.id && assetIds.has(w.id)) {
+        // 顯示來源更清楚，但點擊仍開錢包
+        if (tx.mobileSourceKey?.startsWith("acc:")) {
+          const id = tx.mobileSourceKey.split(":")[1];
+          const acc = accounts.find((a) => a.id === id);
+          const label = `${walletName}｜${acc?.name || "銀行帳戶"}`;
+          return (
+            <BadgeButton tone="teal" onClick={() => goAssets(w.id)} title="前往資產頁並展開行動支付錢包">
+              {label}
+            </BadgeButton>
+          );
+        }
+        if (tx.mobileSourceKey?.startsWith("card:")) {
+          const id = tx.mobileSourceKey.split(":")[1];
+          const card = cards.find((c) => c.id === id);
+          const bank = card?.bankName ? `${card.bankName}·` : "";
+          const label = `${walletName}｜${bank}${card?.name || "信用卡"}`;
+          return (
+            <BadgeButton tone="teal" onClick={() => goAssets(w.id)} title="前往資產頁並展開行動支付錢包">
+              {label}
+            </BadgeButton>
+          );
+        }
+
+        return (
+          <BadgeButton tone="teal" onClick={() => goAssets(w.id)} title="前往資產頁並展開行動支付錢包">
+            {walletName}
+          </BadgeButton>
+        );
+      }
+
+      // 找不到錢包就退回純顯示
+      return <Badge tone="teal">{walletName}</Badge>;
+    }
+
+    // 支出：信用卡（注意：資產頁未必有 cardId，故只顯示，不強制可點）
+    if (tx.paymentType === "credit") {
+      const card = tx.cardId ? cards.find((c) => c.id === tx.cardId) : null;
+      if (!card) return <Badge tone="indigo">信用卡｜未指定</Badge>;
+      const bank = card.bankName ? `${card.bankName}·` : "";
+      const label = `卡片｜${bank}${card.name || "未命名"}`;
+
+      // 只有在 assets 裡真的存在同 id 才可點（避免跳過去展不開）
+      const clickable = card?.id && assetIds.has(card.id);
+      return clickable ? (
+        <BadgeButton tone="indigo" onClick={() => goAssets(card.id)} title="前往資產頁並展開帳戶">
+          {label}
+        </BadgeButton>
+      ) : (
+        <Badge tone="indigo">{label}</Badge>
+      );
+    }
+
+    // 支出：現金/銀行（accountId）
+    const acc = tx.accountId ? accounts.find((a) => a.id === tx.accountId) : null;
+    if (acc?.name) {
+      const isBank = (acc.type || "").toLowerCase() === "bank";
+      const label = `帳戶｜${acc.name}`;
+      const clickable = assetIds.has(acc.id);
+
+      return clickable ? (
+        <BadgeButton
+          tone={isBank ? "emerald" : "slate"}
+          onClick={() => goAssets(acc.id)}
+          title="前往資產頁並展開帳戶"
+        >
+          {label}
+        </BadgeButton>
+      ) : (
+        <Badge tone={isBank ? "emerald" : "slate"}>{label}</Badge>
+      );
+    }
+
+    return null;
   };
 
   const flowBadge = (tx) =>
@@ -261,6 +394,7 @@ export default function TransactionsPage() {
   // ------------------------
   const handleSubmit = (e) => {
     e.preventDefault();
+
     const amt = Number(amount) || 0;
     if (!amt) return window.alert("請輸入金額");
     if (!date) return window.alert("請選擇日期");
@@ -305,7 +439,7 @@ export default function TransactionsPage() {
       cardId: finalCardId || undefined,
       accountId: finalAccountId || undefined,
       mobileWalletId: finalMobileWalletId || undefined,
-      mobileSourceKey: finalMobileSourceKey || undefined, // ✅ 保留來源資訊供列表顯示
+      mobileSourceKey: finalMobileSourceKey || undefined,
       flowType,
     };
 
@@ -314,26 +448,16 @@ export default function TransactionsPage() {
       const m = Number(installmentMonths) || 0;
       if (!m) return window.alert("請設定分期期數");
       addInstallment({
+        id: crypto.randomUUID(),
         title: title || "信用卡分期",
         cardId: finalCardId,
         totalAmount: amt,
         months: m,
         startDate: date,
+        startBillingMonth: date ? new Date(date).toISOString().slice(0, 7) : null,
       });
     } else {
       addTransaction(baseTx);
-    }
-
-    // 若為支出且來源帳戶存在且不是信用卡 → 扣款
-    if (flowType === "expense" && finalPaymentType !== "credit") {
-      const acc = accounts.find((a) => a.id === finalAccountId);
-      if (acc) acc.balance = (Number(acc.balance) || 0) - amt;
-    }
-
-    // 若為收入 → 增加入帳帳戶
-    if (flowType === "income") {
-      const acc = accounts.find((a) => a.id === finalAccountId);
-      if (acc) acc.balance = (Number(acc.balance) || 0) + amt;
     }
 
     window.alert("已新增紀錄");
@@ -432,7 +556,6 @@ export default function TransactionsPage() {
                       onClick={() => {
                         setPaymentType(type);
                         if (type !== "credit") setIsInstallment(false);
-                        // 重置行動支付狀態
                         setMobileWalletId("");
                         setMobileSourceKey("");
                       }}
@@ -625,7 +748,6 @@ export default function TransactionsPage() {
       {/* 篩選與列表 */}
       <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* 搜尋 */}
           <div className="flex-1">
             <input
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none dark:border-slate-600 dark:bg-slate-900/60"
@@ -635,7 +757,6 @@ export default function TransactionsPage() {
             />
           </div>
 
-          {/* 支付方式篩選 */}
           <div className="flex items-center gap-1">
             <span className="text-[11px] text-slate-500">支付：</span>
             <select
@@ -650,7 +771,6 @@ export default function TransactionsPage() {
             </select>
           </div>
 
-          {/* 分類篩選 */}
           <div className="flex items-center gap-1">
             <span className="text-[11px] text-slate-500">分類：</span>
             <select
@@ -667,7 +787,6 @@ export default function TransactionsPage() {
             </select>
           </div>
 
-          {/* 排序 */}
           <div className="flex items-center gap-1">
             <span className="text-[11px] text-slate-500">排序：</span>
             <select
@@ -712,13 +831,11 @@ export default function TransactionsPage() {
                   <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>{tx.date}</span>
 
-                    {tx.flowType === "income" ? (
-                      <Badge tone="emerald">收入</Badge>
-                    ) : (
-                      <Badge tone="slate">支出</Badge>
-                    )}
-
+                    {/* 支付方式 tag */}
                     {tx.flowType !== "income" && renderPaymentBadge(tx)}
+
+                    {/* ✅ 帳戶 tag（可點擊跳資產並展開） */}
+                    {renderAccountBadge(tx)}
 
                     {tx.category && (
                       <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
@@ -744,7 +861,7 @@ export default function TransactionsPage() {
                   <div className="mt-1 flex gap-1 text-[11px]">
                     <button
                       type="button"
-                      onClick={() => navigate(`/transactions/edit/${tx.id}`)}
+                      onClick={() => navigate(`/transactions/${tx.id}/edit`)}
                       className="rounded-2xl border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200"
                     >
                       編輯

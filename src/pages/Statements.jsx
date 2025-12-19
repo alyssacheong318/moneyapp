@@ -5,7 +5,7 @@ import { useStore } from "../hooks/usePersistentStore.jsx";
 import { buildCardStatement } from "../utils/statement.js";
 
 export default function StatementsPage() {
-  const { state } = useStore();
+  const { state = {} } = useStore();
   const cards = Array.isArray(state.cards) ? state.cards : [];
   const installments = Array.isArray(state.installments)
     ? state.installments
@@ -27,14 +27,15 @@ export default function StatementsPage() {
           installments,
           transactions,
           year,
-          month
+          month,
+          cards.length
         );
 
   const hasOverdue = items.some(
-    ({ statement }) => statement && statement.overdue && statement.remainingWithInterest > 0
+    ({ statement }) => statement && statement.overdue && statement.remaining > 0
   );
   const hasUnpaid = items.some(
-    ({ statement }) => statement && !statement.overdue && statement.remainingWithInterest > 0
+    ({ statement }) => statement && !statement.overdue && statement.remaining > 0
   );
 
         return { card, statement };
@@ -76,7 +77,7 @@ export default function StatementsPage() {
             ? statement.periodLabel
             : "尚未設定結帳日";
           const amount = statement ? statement.totalWithInterest ?? statement.total : 0;
-          const remaining = statement ? statement.remainingWithInterest ?? statement.remaining ?? 0 : 0;
+          const remaining = statement ? statement.remaining ?? 0 : 0;
           const totalLabel = statement ? `${amount.toLocaleString()} 元` : "—";
 
           let statusText = "尚未設定結帳資訊";

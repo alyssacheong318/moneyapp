@@ -1,4 +1,3 @@
-import ThemeToggle from "./ThemeToggle";
 import { NavLink } from "react-router-dom";
 import { useTheme } from "../hooks/useTheme.jsx";
 
@@ -16,7 +15,7 @@ export default function AppShell({ children }) {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
       <div className="mx-auto flex max-w-3xl flex-col px-4 pb-6 pt-3 sm:px-5">
         {/* Header */}
         <header className="mb-3 flex items-center justify-between gap-3">
@@ -24,7 +23,7 @@ export default function AppShell({ children }) {
             <h1 className="text-base font-semibold tracking-tight">
               記帳 APP
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--text-secondary)]">
               記帳、分期、帳單、資產一站管理。
             </p>
           </div>
@@ -35,7 +34,7 @@ export default function AppShell({ children }) {
           >
             {theme === "dark" ? "淺色" : "深色"}
           </button>
-        <ThemeToggle />
+          {/* (removed) duplicate ThemeToggle button */}
       </header>
 
         {/* Tabs */}

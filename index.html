@@ -5,6 +5,20 @@
     <title>記帳 APP – moneyapp</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
+    <!-- Prevent theme flash: apply saved/system theme BEFORE CSS + React mount -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var theme = (saved === 'light' || saved === 'dark')
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          if (theme === 'dark') document.documentElement.classList.add('dark');
+          else document.documentElement.classList.remove('dark');
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.webmanifest" />
 

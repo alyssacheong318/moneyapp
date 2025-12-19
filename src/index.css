@@ -18,6 +18,12 @@ body {
     sans-serif;
 }
 
+/* Smooth theme switching (avoid full-page flash) */
+.theme-transition,
+.theme-transition * {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
 /* ===============================
    Scrollbar
 =============================== */
@@ -53,6 +59,10 @@ textarea {
 
 /* Light mode */
 :root {
+  --bg-app: #f8fafc;        /* slate-50 */
+  --text-primary: #0f172a;  /* slate-900 */
+  --text-secondary: #475569;/* slate-600 */
+
   --card-bg: rgba(255, 255, 255, 0.95);
   --card-border: rgba(0, 0, 0, 0.08);
 
@@ -66,6 +76,10 @@ textarea {
 
 /* Dark mode（🔥 可讀性校正完成） */
 .dark {
+  --bg-app: #020617;        /* slate-950 */
+  --text-primary: #e5e7eb;  /* gray-200 */
+  --text-secondary: #94a3b8;/* slate-400 */
+
   --card-bg: rgba(15, 23, 42, 0.85);
   --card-border: rgba(255, 255, 255, 0.15);
 

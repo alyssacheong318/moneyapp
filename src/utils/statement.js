@@ -11,12 +11,13 @@ export function getStatementBounds(year, month, closingDay) {
     return null;
   }
 
-  // 結帳日 = 該月的 closingDay
-  const end = new Date(year, month - 1, cd);
+  // 結帳日：以「帳單月」(billing month) 對應到「次月結帳日」
+  // 例：帳單月 2025-11，若結帳日 12 日，則區間為 2025/11/13 ～ 2025/12/12
+  const end = new Date(year, month, cd);
   if (Number.isNaN(end.getTime())) return null;
 
   // 上一個結帳日
-  const prevClosing = new Date(year, month - 2, cd);
+  const prevClosing = new Date(year, month - 1, cd);
   if (Number.isNaN(prevClosing.getTime())) return null;
 
   const start = new Date(prevClosing.getFullYear(), prevClosing.getMonth(), cd + 1);
@@ -39,7 +40,8 @@ export function buildCardStatement(
   installments,
   transactions,
   year,
-  month
+  month,
+  cardsCount = 1
 ) {
   if (!card) return null;
   const bounds = getStatementBounds(year, month, card.closingDay || card.billingDay);
@@ -88,10 +90,12 @@ export function buildCardStatement(
       }
     });
 
-  const creditTotal = creditTx.reduce(
-    (sum, tx) => sum + (Number(tx.amount) || 0),
-    0
-  );
+  // 注意：交易資料通常以「支出為負數」記錄。
+  // 在帳單/負債/額度計算中，我們需要用「絕對值」代表實際刷卡金額。
+  const creditTotal = creditTx.reduce((sum, tx) => {
+    const amt = Number(tx.amount) || 0;
+    return sum + Math.abs(amt);
+  }, 0);
   const installmentTotal = installmentCharges.reduce(
     (sum, inst) => sum + (Number(inst.monthPay) || 0),
     0
@@ -125,10 +129,11 @@ export function buildCardStatement(
     return isDateInRange(tx.date, start, today);
   });
 
-  const paidTotal = paymentTx.reduce(
-    (sum, tx) => sum + (Number(tx.amount) || 0),
-    0
-  );
+  // 繳款同樣多半記為負數（支出），這裡以絕對值表示「實際已繳金額」
+  const paidTotal = paymentTx.reduce((sum, tx) => {
+    const amt = Number(tx.amount) || 0;
+    return sum + Math.abs(amt);
+  }, 0);
 
   let remaining = total - paidTotal;
   if (remaining < 0) remaining = 0;
@@ -188,5 +193,15 @@ export function buildCardStatement(
     daysOverdue,
     totalWithInterest,
     remainingWithInterest,
+    // Backward-compatible summary used by UI
+    summary: {
+      due: totalWithInterest,
+      paid: paidTotal,
+      remaining: remainingWithInterest,
+      dueDate,
+      interest,
+      overdue,
+      daysOverdue,
+    },
   };
 }

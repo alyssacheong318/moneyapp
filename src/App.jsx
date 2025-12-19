@@ -14,6 +14,7 @@ import CardsPage from "./pages/Cards.jsx";
 import AddCardPage from "./pages/AddCard.jsx";
 import EditCardPage from "./pages/EditCard.jsx";
 import CardDetailPage from "./pages/CardDetailPage.jsx";
+import CardsRedirect from "./pages/CardsRedirect.jsx";
 
 /* 一般消費 */
 import TransactionsPage from "./pages/Transactions.jsx";
@@ -26,14 +27,12 @@ import StatementDetailPage from "./pages/StatementDetail.jsx";
 /* 統計 */
 import StatisticsPage from "./pages/Statistics.jsx";
 
-/* 資產總覽 */
+/* 資產 */
 import AssetsPage from "./pages/Assets/AssetsPage.jsx";
 
 /* 設定 */
 import SettingsPage from "./pages/Settings.jsx";
-
 import MobileWalletSettings from "./pages/settings/MobileWalletSettings.jsx";
-
 
 export default function App() {
   return (
@@ -49,26 +48,28 @@ export default function App() {
         <Route path="/installments" element={<InstallmentsPage />} />
         <Route path="/installments/add" element={<AddInstallmentPage />} />
         <Route path="/installments/:id/edit" element={<EditInstallmentPage />} />
-        <Route path="/installments/edit/:id" element={<EditInstallmentPage />} />
 
-        {/* 信用卡 */}
-        <Route path="/cards" element={<CardsPage />} />
+        {/* 信用卡（⭐關鍵修正） */}
+        <Route path="/cards" element={<CardsPage />}>
+          {/* 進 /cards 時，自動導向第一張卡 */}
+          <Route index element={<CardsRedirect />} />
+
+          {/* 卡片明細 */}
+          <Route path=":id" element={<CardDetailPage />} />
+
+          {/* 編輯卡片 */}
+          <Route path=":id/edit" element={<EditCardPage />} />
+
+          {/* 舊路徑相容（直接顯示同一個明細頁） */}
+          <Route path=":id/detail" element={<CardDetailPage />} />
+        </Route>
+
+        {/* 新增卡片 */}
         <Route path="/cards/add" element={<AddCardPage />} />
-        <Route path="/cards/:id/edit" element={<EditCardPage />} />
-
-        {/* ✅ 卡片明細（正式路徑） */}
-        <Route path="/cards/:id" element={<CardDetailPage />} />
-
-        {/* ✅ 舊路徑相容：避免 No routes matched .../detail */}
-        <Route
-          path="/cards/:id/detail"
-          element={<Navigate to="/cards/:id" replace />}
-        />
 
         {/* 一般消費 */}
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/transactions/:id/edit" element={<EditTransactionPage />} />
-        <Route path="/transactions/edit/:id" element={<EditTransactionPage />} />
 
         {/* 帳單 */}
         <Route path="/statements" element={<StatementsPage />} />
@@ -81,15 +82,14 @@ export default function App() {
         <Route path="/statistics" element={<StatisticsPage />} />
 
         {/* 資產 */}
-        <Route path="/assets" element={<AssetsPage />} />
+        <Route path="/assets/*" element={<AssetsPage />} />
 
         {/* 設定 */}
-<Route path="/settings" element={<SettingsPage />} />
-<Route
-  path="/settings/mobile-wallets"
-  element={<MobileWalletSettings />}
-/>
-
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route
+          path="/settings/mobile-wallets"
+          element={<MobileWalletSettings />}
+        />
       </Routes>
     </AppShell>
   );

@@ -1,0 +1,6 @@
+v26-prep refactor: fixes '越修越奇怪' by restoring Store API usage and separating domain logic.
+- Pages now read data from useStore().state (correct context shape)
+- Added src/selectors/installments.js to compute installment entries from state.installments via billingEngine
+- Unified installment progress via utils/installmentProgress.js across Installments / CardDetail / StatementDetail
+- Cards page is now a pure layout with always-on Outlet; fixed duplicate JSX props and removed double control
+- Dashboard and StatementDetail restored to proper semantics (monthly tx summary + optional installment summary via unified logic)

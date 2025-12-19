@@ -47,3 +47,6 @@ export function getInstallmentTimeline(inst) {
 
   return list;
 }
+
+// Compatibility re-export (used by selectors)
+export { calcInstallmentProgress } from "./installmentProgress";

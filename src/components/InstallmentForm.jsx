@@ -73,6 +73,10 @@ export default function InstallmentForm({ onSuccess }) {
       billingDay: selectedCard?.billingDay ?? 25,
       purchaseDate: purchaseDate || null,
       startDate: startDate || purchaseDate || null,
+      // v25: 帳單月份（YYYY-MM）—用於月帳單 / Dashboard 的月份統計
+      startBillingMonth: (startDate || purchaseDate)
+        ? new Date(startDate || purchaseDate).toISOString().slice(0, 7)
+        : null,
       billDate: billDate || null,
       endDate: endDate || null,
       months: Number(months) || 0,

@@ -1,5 +1,15 @@
 // src/utils/monthlySummary.js
 import { getInstallmentMonthAmount } from "./installment.js";
+function addMonthKey(monthKey, n) {
+  if (!monthKey) return null;
+  const [yStr, mStr] = String(monthKey).split("-");
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return null;
+  const d = new Date(y, m - 1 + Number(n || 0), 1);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 7);
+}
 
 /** 把日期字串轉成 YYYY-MM key */
 export function toMonthKey(dateStr) {
@@ -28,15 +38,20 @@ export function computeMonthlySummary(installments, transactions) {
 
   // 先處理分期：視為「支出」
   installments.forEach((inst) => {
-    const startMonth = toMonthKey(inst.startDate);
+    // v25: 若有 startBillingMonth（YYYY-MM），以它為準；否則退回使用 startDate 的 calendar month
+    const startMonth = inst.startBillingMonth || toMonthKey(inst.startDate);
     if (!startMonth) return;
 
     const months = Number(inst.months) || 0;
     if (!months) return;
 
     for (let i = 0; i < months; i += 1) {
-      const d = addMonths(new Date(inst.startDate), i);
-      const key = toMonthKey(d.toISOString().slice(0, 10));
+      const key = inst.startBillingMonth
+        ? addMonthKey(startMonth, i)
+        : (() => {
+            const d = addMonths(new Date(inst.startDate), i);
+            return toMonthKey(d.toISOString().slice(0, 10));
+          })();
       if (!key) continue;
 
       if (!map.has(key)) {
@@ -73,7 +88,8 @@ export function computeMonthlySummary(installments, transactions) {
     }
 
     const bucket = map.get(key);
-    const amt = Number(tx.amount) || 0;
+    const amtRaw = Number(tx.amount) || 0;
+    const amt = Math.abs(amtRaw);
 
     // 記錄完整 transaction（用來算一般消費）
     bucket.transactions.push(tx);
@@ -96,7 +112,7 @@ export function computeMonthlySummary(installments, transactions) {
       const generalExpense = Array.isArray(m.transactions)
         ? m.transactions
             .filter((t) => t.flowType === "expense" && !t.installmentId)
-            .reduce((sum, t) => sum + Number(t.amount || 0), 0)
+            .reduce((sum, t) => sum + Math.abs(Number(t.amount || 0)), 0)
         : 0;
 
       return {

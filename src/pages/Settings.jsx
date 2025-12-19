@@ -1,9 +1,46 @@
 import { Link } from "react-router-dom";
+import { useRef, useState } from "react";
 import { useStore } from "../hooks/usePersistentStore.jsx";
+import { exportBackup, importBackup } from "../utils/backup.js";
 
 export default function SettingsPage() {
-  const { resetAll } = useStore();
+  const { state, resetAll, replaceState } = useStore();
+  const fileInputRef = useRef(null);
 
+  const [lastBackupAt, setLastBackupAt] = useState(
+    localStorage.getItem("lastBackupAt")
+  );
+
+  /* ===== 備份 ===== */
+  const handleExport = () => {
+    exportBackup(state);
+    const now = new Date().toISOString();
+    localStorage.setItem("lastBackupAt", now);
+    setLastBackupAt(now);
+  };
+
+  const handleImport = async (file) => {
+    if (!file) return;
+
+    if (
+      !window.confirm(
+        "⚠️ 匯入備份會覆蓋目前所有資料，且無法復原，確定要繼續嗎？"
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const newState = await importBackup(file);
+      replaceState(newState);
+      alert("✅ 備份已成功還原，App 將重新載入");
+      window.location.reload();
+    } catch (err) {
+      alert("❌ 備份檔案讀取失敗：" + err.message);
+    }
+  };
+
+  /* ===== 重置 ===== */
   const handleReset = () => {
     if (!window.confirm("確定要清除全部資料嗎？此動作無法復原。")) return;
     resetAll();
@@ -18,7 +55,7 @@ export default function SettingsPage() {
         </p>
       </header>
 
-      {/* 支付方式設定 */}
+      {/* ===== 支付方式設定 ===== */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <h3 className="text-sm font-semibold mb-2">支付方式</h3>
 
@@ -33,7 +70,41 @@ export default function SettingsPage() {
         </Link>
       </div>
 
-      {/* 資料管理 */}
+      {/* ===== 資料備份 ===== */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <h3 className="text-sm font-semibold mb-2">資料備份</h3>
+
+        <button
+          onClick={handleExport}
+          className="w-full rounded-2xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-500 active:scale-95"
+        >
+          匯出備份（JSON）
+        </button>
+
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="mt-2 w-full rounded-2xl border px-4 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-white/5"
+        >
+          匯入備份
+        </button>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json"
+          hidden
+          onChange={(e) => handleImport(e.target.files?.[0])}
+        />
+
+        {lastBackupAt && (
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            上次備份時間：
+            {new Date(lastBackupAt).toLocaleString("zh-TW")}
+          </p>
+        )}
+      </div>
+
+      {/* ===== 資料管理 ===== */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <h3 className="text-sm font-semibold mb-2">資料管理</h3>
 
@@ -45,7 +116,7 @@ export default function SettingsPage() {
         </button>
       </div>
 
-      {/* 版本資訊 */}
+      {/* ===== 版本資訊 ===== */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm text-sm dark:border-slate-700 dark:bg-slate-900">
         <h3 className="text-sm font-semibold mb-1">版本資訊</h3>
         <p className="text-slate-600 dark:text-slate-300">MoneyApp v11.7</p>

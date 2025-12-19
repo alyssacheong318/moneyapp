@@ -1,7 +1,11 @@
 // src/pages/EditInstallment.jsx
-import { useEffect, useState, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../hooks/usePersistentStore.jsx";
+import {
+  getAffectedMonthsFromInstallment,
+  formatAffectedMonths,
+} from "../utils/billingEngine.js";
 
 export default function EditInstallmentPage() {
   const { id } = useParams();
@@ -14,25 +18,23 @@ export default function EditInstallmentPage() {
   /** 表單狀態 */
   const [title, setTitle] = useState("");
   const [cardId, setCardId] = useState("");
+  const [category, setCategory] = useState("其他");
+  const [totalAmount, setTotalAmount] = useState("");
+  const [months, setMonths] = useState(1);
   const [purchaseDate, setPurchaseDate] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [months, setMonths] = useState(1);
-  const [totalAmount, setTotalAmount] = useState("");
 
-  /** 初始化表單 */
   useEffect(() => {
     if (!target) return;
-
     setTitle(target.title || "");
     setCardId(target.cardId || "");
+    setCategory(target.category || "其他");
+    setTotalAmount(String(target.totalAmount ?? ""));
+    setMonths(Number(target.months) || 1);
     setPurchaseDate(target.purchaseDate || "");
     setStartDate(target.startDate || "");
     setEndDate(target.endDate || "");
-    setMonths(target.months || 1);
-    setTotalAmount(
-      target.totalAmount != null ? String(target.totalAmount) : ""
-    );
   }, [target?.id]);
 
   /** 👉 正確分期金額（首期補差額，其餘每期固定） */
@@ -53,6 +55,22 @@ export default function EditInstallmentPage() {
     return Math.floor(raw * 100) / 100;
   }, [totalAmount, months]);
 
+  const affectedMonths = useMemo(() => {
+    if (!target) return [];
+    const draft = {
+      ...target,
+      title,
+      cardId,
+      category,
+      totalAmount: Number(totalAmount) || target.totalAmount,
+      months: Number(months) || 1,
+      purchaseDate: purchaseDate || null,
+      startDate: startDate || null,
+      endDate: endDate || null,
+    };
+    return getAffectedMonthsFromInstallment(draft);
+  }, [target, title, cardId, category, totalAmount, months, purchaseDate, startDate, endDate]);
+
   if (!target) {
     return (
       <section className="px-4 pt-4">
@@ -63,28 +81,38 @@ export default function EditInstallmentPage() {
     );
   }
 
-  /** 提交修改 */
+  /** 提交修改（Phase 3：修改 = 整組重算，並提示影響範圍） */
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
 
     const card = (cards || []).find((c) => c.id === cardId) || null;
 
-    updateInstallment(id, {
+    const payload = {
+      ...target,
       title: title.trim(),
-      cardId: card?.id ?? null,
-      cardName: card?.name ?? target.cardName,
+      cardId,
+      cardName: card?.name || target.cardName || "",
+      category,
+
       purchaseDate: purchaseDate || null,
-      startDate: startDate || purchaseDate || null,
+      startDate: startDate || null,
       endDate: endDate || null,
+
       months: Number(months) || 1,
       totalAmount: Number(totalAmount) || target.totalAmount,
 
-      /** 正確新增 monthlyAmount 計算方式 */
+      // 保留既有欄位（相容舊版顯示）
       firstMonthlyAmount,
-      baseMonthlyAmount
-    });
+      baseMonthlyAmount,
+    };
 
+    const monthsList = getAffectedMonthsFromInstallment(payload);
+    const range = formatAffectedMonths(monthsList);
+    const msg = `即將更新此分期，影響 ${monthsList.length} 期帳單（${range || "—"}）。\n\n確定儲存變更嗎？`;
+    if (!window.confirm(msg)) return;
+
+    updateInstallment(id, payload);
     navigate("/installments");
   };
 
