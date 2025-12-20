@@ -4,7 +4,7 @@ import { useStore } from "../hooks/usePersistentStore.jsx";
 import { exportBackup, importBackup } from "../utils/backup.js";
 
 export default function SettingsPage() {
-  const { state, resetAll, replaceState } = useStore();
+  const { state, replaceState } = useStore();
   const fileInputRef = useRef(null);
 
   const [lastBackupAt, setLastBackupAt] = useState(
@@ -33,40 +33,12 @@ export default function SettingsPage() {
 
     try {
       const newState = await importBackup(file);
-
-      // 1️⃣ 直接覆蓋 store
       replaceState(newState);
 
       alert("✅ 備份已成功還原，App 將重新載入");
       window.location.reload();
     } catch (err) {
       alert("❌ 備份檔案讀取失敗：" + err.message);
-    }
-  };
-
-  /* ===== 清除全部資料（最終正確版） ===== */
-  const handleReset = () => {
-    if (!window.confirm("確定要清除全部資料嗎？此動作無法復原。")) return;
-
-    try {
-      // 1️⃣ 清除 store 本身
-      resetAll();
-
-      // 2️⃣ 清除 usePersistentStore 使用的 localStorage（關鍵）
-      Object.keys(localStorage).forEach((key) => {
-        if (
-          key.startsWith("moneyapp") ||
-          key.startsWith("store") ||
-          key === "lastBackupAt"
-        ) {
-          localStorage.removeItem(key);
-        }
-      });
-
-      // 3️⃣ 強制 reload，避免舊 state hydrate 回來
-      window.location.href = "/";
-    } catch (err) {
-      alert("❌ 清除資料失敗：" + err.message);
     }
   };
 
@@ -126,18 +98,6 @@ export default function SettingsPage() {
             {new Date(lastBackupAt).toLocaleString("zh-TW")}
           </p>
         )}
-      </div>
-
-      {/* ===== 資料管理 ===== */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 className="mb-2 text-sm font-semibold">資料管理</h3>
-
-        <button
-          onClick={handleReset}
-          className="w-full rounded-2xl bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-500 active:scale-95"
-        >
-          清除全部資料（重置 App）
-        </button>
       </div>
 
       {/* ===== 版本資訊 ===== */}
