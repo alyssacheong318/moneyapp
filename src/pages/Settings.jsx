@@ -33,7 +33,10 @@ export default function SettingsPage() {
 
     try {
       const newState = await importBackup(file);
+
+      // 1️⃣ 直接覆蓋 store
       replaceState(newState);
+
       alert("✅ 備份已成功還原，App 將重新載入");
       window.location.reload();
     } catch (err) {
@@ -41,14 +44,30 @@ export default function SettingsPage() {
     }
   };
 
-  /* ===== 清除全部資料（關鍵修正） ===== */
+  /* ===== 清除全部資料（最終正確版） ===== */
   const handleReset = () => {
     if (!window.confirm("確定要清除全部資料嗎？此動作無法復原。")) return;
 
-    resetAll();
+    try {
+      // 1️⃣ 清除 store 本身
+      resetAll();
 
-    // ⭐ 關鍵：重新載入 App，讓狀態真正回到初始
-    window.location.reload();
+      // 2️⃣ 清除 usePersistentStore 使用的 localStorage（關鍵）
+      Object.keys(localStorage).forEach((key) => {
+        if (
+          key.startsWith("moneyapp") ||
+          key.startsWith("store") ||
+          key === "lastBackupAt"
+        ) {
+          localStorage.removeItem(key);
+        }
+      });
+
+      // 3️⃣ 強制 reload，避免舊 state hydrate 回來
+      window.location.href = "/";
+    } catch (err) {
+      alert("❌ 清除資料失敗：" + err.message);
+    }
   };
 
   return (
