@@ -22,49 +22,59 @@ export default function DashboardPage() {
       {/* 本期總支出 */}
       <section
         className="
-        rounded-xl
-        bg-white dark:bg-slate-800
-        p-4 shadow
-        text-slate-800 dark:text-slate-100
-      "
+          rounded-xl
+          bg-white dark:bg-slate-800
+          p-4 shadow
+          text-slate-800 dark:text-slate-100
+        "
       >
-        <div className="text-sm text-slate-500 dark:text-slate-400">本期總支出</div>
-        <div className="text-3xl font-bold">NT$ {totalExpense.toLocaleString()}</div>
+        <div className="text-sm text-slate-500 dark:text-slate-400">
+          本期總支出
+        </div>
+        <div className="text-3xl font-bold">
+          NT$ {Number(totalExpense || 0).toLocaleString()}
+        </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-4">
+      {/* 手機直向 / 桌機並列 */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* 類別 Top 3 */}
         <div
           className="
-          rounded-xl
-          bg-white dark:bg-slate-800
-          p-4 shadow
-          text-slate-800 dark:text-slate-100
-        "
+            rounded-xl
+            bg-white dark:bg-slate-800
+            p-4 shadow
+            text-slate-800 dark:text-slate-100
+          "
         >
           <div className="font-medium mb-2">類別 Top 3</div>
-          {topCategories.map((c) => (
-            <div
-              key={c.category}
-              className="text-sm flex justify-between text-slate-700 dark:text-slate-200"
-            >
-              <span>{c.category}</span>
-              <span>NT$ {c.amount.toLocaleString()}</span>
+
+          {topCategories.length > 0 ? (
+            topCategories.map((c) => (
+              <div
+                key={c.category}
+                className="text-sm flex justify-between py-0.5
+                           text-slate-700 dark:text-slate-200"
+              >
+                <span>{c.category}</span>
+                <span>NT$ {c.amount.toLocaleString()}</span>
+              </div>
+            ))
+          ) : (
+            <div className="text-sm text-slate-400 dark:text-slate-500">
+              本期尚無資料
             </div>
-          ))}
-          {topCategories.length === 0 && (
-            <div className="text-sm text-slate-400 dark:text-slate-500">本期尚無資料</div>
           )}
         </div>
 
-        {/* 分期摘要（✅只改這裡顯示） */}
+        {/* 分期摘要 */}
         <div
           className="
-          rounded-xl
-          bg-white dark:bg-slate-800
-          p-4 shadow
-          text-slate-800 dark:text-slate-100
-        "
+            rounded-xl
+            bg-white dark:bg-slate-800
+            p-4 shadow
+            text-slate-800 dark:text-slate-100
+          "
         >
           <div className="font-medium mb-2">分期摘要</div>
 
@@ -73,7 +83,8 @@ export default function DashboardPage() {
           </div>
 
           <div className="text-sm text-slate-700 dark:text-slate-200">
-            本月分期金額：NT$ {Number(currentMonthInstallmentAmount || 0).toLocaleString()}
+            本月分期金額：
+            NT$ {Number(currentMonthInstallmentAmount || 0).toLocaleString()}
           </div>
 
           <div className="text-sm text-slate-700 dark:text-slate-200">
@@ -81,7 +92,8 @@ export default function DashboardPage() {
           </div>
 
           <div className="text-sm text-slate-700 dark:text-slate-200">
-            剩餘未繳總額：NT$ {Number(remainingInstallmentAmount || 0).toLocaleString()}
+            剩餘未繳總額：
+            NT$ {Number(remainingInstallmentAmount || 0).toLocaleString()}
           </div>
         </div>
       </section>

@@ -533,15 +533,31 @@ export default function TransactionsPage() {
           </div>
 
           {/* 日期 */}
-          <div>
-            <label className="mb-1 block text-xs font-semibold">日期</label>
-            <input
-              type="date"
-              className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-600 dark:bg-slate-900/60"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
+<div className="w-full overflow-hidden">
+  <label className="mb-1 block text-xs font-semibold">日期</label>
+  <input
+    type="date"
+    className="
+      block
+      w-full
+      max-w-full
+      appearance-none
+      rounded-2xl
+      border
+      border-slate-300
+      bg-slate-50
+      px-3
+      py-2
+      text-sm
+      outline-none
+      dark:border-slate-600
+      dark:bg-slate-900/60
+    "
+    value={date}
+    onChange={(e) => setDate(e.target.value)}
+  />
+</div>
+
 
           {/* 支付方式（只在支出時顯示） */}
           {flowType === "expense" && (
