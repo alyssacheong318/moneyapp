@@ -11,7 +11,7 @@ export default function SettingsPage() {
     localStorage.getItem("lastBackupAt")
   );
 
-  /* ===== 備份 ===== */
+  /* ===== 匯出備份 ===== */
   const handleExport = () => {
     exportBackup(state);
     const now = new Date().toISOString();
@@ -19,6 +19,7 @@ export default function SettingsPage() {
     setLastBackupAt(now);
   };
 
+  /* ===== 匯入備份 ===== */
   const handleImport = async (file) => {
     if (!file) return;
 
@@ -40,10 +41,14 @@ export default function SettingsPage() {
     }
   };
 
-  /* ===== 重置 ===== */
+  /* ===== 清除全部資料（關鍵修正） ===== */
   const handleReset = () => {
     if (!window.confirm("確定要清除全部資料嗎？此動作無法復原。")) return;
+
     resetAll();
+
+    // ⭐ 關鍵：重新載入 App，讓狀態真正回到初始
+    window.location.reload();
   };
 
   return (
@@ -57,7 +62,7 @@ export default function SettingsPage() {
 
       {/* ===== 支付方式設定 ===== */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 className="text-sm font-semibold mb-2">支付方式</h3>
+        <h3 className="mb-2 text-sm font-semibold">支付方式</h3>
 
         <Link
           to="/settings/mobile-wallets"
@@ -72,7 +77,7 @@ export default function SettingsPage() {
 
       {/* ===== 資料備份 ===== */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 className="text-sm font-semibold mb-2">資料備份</h3>
+        <h3 className="mb-2 text-sm font-semibold">資料備份</h3>
 
         <button
           onClick={handleExport}
@@ -106,7 +111,7 @@ export default function SettingsPage() {
 
       {/* ===== 資料管理 ===== */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 className="text-sm font-semibold mb-2">資料管理</h3>
+        <h3 className="mb-2 text-sm font-semibold">資料管理</h3>
 
         <button
           onClick={handleReset}
@@ -117,10 +122,10 @@ export default function SettingsPage() {
       </div>
 
       {/* ===== 版本資訊 ===== */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm text-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 className="text-sm font-semibold mb-1">版本資訊</h3>
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <h3 className="mb-1 text-sm font-semibold">版本資訊</h3>
         <p className="text-slate-600 dark:text-slate-300">MoneyApp v11.7</p>
-        <p className="text-slate-400 text-xs dark:text-slate-500 mt-1">
+        <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
           建置時間：2025-12-08
         </p>
       </div>
